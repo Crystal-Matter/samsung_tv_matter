@@ -67,6 +67,8 @@ TV_IP=192.168.1.40 docker compose up -d
 Uses `network_mode: host` (required for mDNS/Matter UDP) and persists the Matter
 fabrics + TV token in `./data`.
 
+`docker buildx build --platform linux/arm64 --tag stakach/samsung-tv:latest --push .`
+
 ## Development
 
 - `crystal spec` — cluster→action wiring is tested against a fake TV control
