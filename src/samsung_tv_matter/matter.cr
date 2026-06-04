@@ -16,6 +16,7 @@ class SamsungTvMatter::Matter < ::Matter::Device::Base
   ENDPOINT_PAUSE       = 4_u16
   ENDPOINT_VOLUME_UP   = 5_u16
   ENDPOINT_VOLUME_DOWN = 6_u16
+  ENDPOINT_ART_MODE    = 7_u16
 
   DEFAULT_POLL_INTERVAL = 5.seconds
   CONNECT_RETRY_DELAY   = 5.seconds
@@ -38,6 +39,7 @@ class SamsungTvMatter::Matter < ::Matter::Device::Base
   @pause : ::Matter::Cluster::OnOffCluster? = nil
   @volume_up : ::Matter::Cluster::OnOffCluster? = nil
   @volume_down : ::Matter::Cluster::OnOffCluster? = nil
+  @art_mode : ::Matter::Cluster::OnOffCluster? = nil
 
   def initialize(
     @controller : SamsungTvMatter::Controller::Control,
@@ -105,6 +107,10 @@ class SamsungTvMatter::Matter < ::Matter::Device::Base
     @volume_down.as(::Matter::Cluster::OnOffCluster)
   end
 
+  def art_mode_cluster : ::Matter::Cluster::OnOffCluster
+    @art_mode.as(::Matter::Cluster::OnOffCluster)
+  end
+
   # Reflect the TV's real power state into the Power endpoint. Mute and the
   # momentary buttons have nothing to sync — the TV exposes no state for them.
   def sync_power_from_tv(raise_on_error : Bool = false) : Nil
@@ -130,6 +136,7 @@ class SamsungTvMatter::Matter < ::Matter::Device::Base
       ENDPOINT_PAUSE       => ::Matter::DeviceTypes::ON_OFF_LIGHT_SWITCH.to_u32,
       ENDPOINT_VOLUME_UP   => ::Matter::DeviceTypes::ON_OFF_LIGHT_SWITCH.to_u32,
       ENDPOINT_VOLUME_DOWN => ::Matter::DeviceTypes::ON_OFF_LIGHT_SWITCH.to_u32,
+      ENDPOINT_ART_MODE    => ::Matter::DeviceTypes::ON_OFF_LIGHT_SWITCH.to_u32,
     } of UInt16 => UInt32
   end
 
@@ -160,6 +167,13 @@ class SamsungTvMatter::Matter < ::Matter::Device::Base
     @volume_down = add_on_off_endpoint(clusters, ENDPOINT_VOLUME_DOWN, "Volume Down")
     volume_down_cluster.on_state_changed do |state|
       handle_momentary(volume_down_cluster, "volume down", state) { @controller.volume_down }
+    end
+
+    # NOTE: art_mode can run for tens of seconds when waking the TV from
+    # standby; the button stays "on" until the action completes, then resets.
+    @art_mode = add_on_off_endpoint(clusters, ENDPOINT_ART_MODE, "Art Mode")
+    art_mode_cluster.on_state_changed do |state|
+      handle_momentary(art_mode_cluster, "art mode", state) { @controller.art_mode }
     end
 
     clusters

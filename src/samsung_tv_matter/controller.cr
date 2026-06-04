@@ -13,6 +13,7 @@ class SamsungTvMatter::Controller
     abstract def pause : Nil
     abstract def volume_up : Nil
     abstract def volume_down : Nil
+    abstract def art_mode : Nil
   end
 
   include Control
@@ -79,5 +80,13 @@ class SamsungTvMatter::Controller
 
   def volume_down : Nil
     @client.volume_down
+  end
+
+  # Switch into art mode. From On this is a single key press; from standby the
+  # TV is woken first and the toggle sent once it is ready, so this can take
+  # tens of seconds. Assumes the TV is not already showing art (art mode is not
+  # locally readable).
+  def art_mode : Nil
+    @client.art_mode
   end
 end

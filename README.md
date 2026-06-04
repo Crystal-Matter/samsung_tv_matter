@@ -15,6 +15,7 @@ is local network — no SmartThings / cloud.
 | 4 | **Pause** | Momentary button. |
 | 5 | **Volume Up** | Momentary button (one volume step per press). |
 | 6 | **Volume Down** | Momentary button. |
+| 7 | **Art Mode** | Momentary button — switches the Frame into art mode. From On it's a single key press; from standby the TV is woken first, so the action (and the button staying "on") can take tens of seconds. Assumes the TV isn't already showing art (art mode isn't locally readable; pressing while art is showing toggles back out). |
 
 Volume/mute work over HDMI eARC too (the TV forwards the CEC command to the amp).
 Art mode is treated as "on" — it is not detectable over the local API on 2024

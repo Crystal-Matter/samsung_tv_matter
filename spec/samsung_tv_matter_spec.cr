@@ -9,6 +9,7 @@ private class FakeTVControl
   getter pause_calls : Int32 = 0
   getter volume_up_calls : Int32 = 0
   getter volume_down_calls : Int32 = 0
+  getter art_mode_calls : Int32 = 0
 
   # Satisfies `Control#power_on?` and provides the test's state setter.
   property? power_on : Bool = false
@@ -41,6 +42,10 @@ private class FakeTVControl
 
   def volume_down : Nil
     @volume_down_calls += 1
+  end
+
+  def art_mode : Nil
+    @art_mode_calls += 1
   end
 end
 
@@ -94,6 +99,10 @@ describe SamsungTvMatter::Matter do
     wait_until { control.volume_down_calls == 1 }
     wait_until { device.volume_down_cluster.off? }
 
+    device.art_mode_cluster.on = true
+    wait_until { control.art_mode_calls == 1 }
+    wait_until { device.art_mode_cluster.off? }
+
     # The auto-reset (on -> off) must not fire the action again, and the
     # buttons must be re-armed for the next press.
     sleep 50.milliseconds
@@ -101,6 +110,7 @@ describe SamsungTvMatter::Matter do
     control.pause_calls.should eq(1)
     control.volume_up_calls.should eq(1)
     control.volume_down_calls.should eq(1)
+    control.art_mode_calls.should eq(1)
 
     device.play_cluster.on = true
     wait_until { control.play_calls == 2 }

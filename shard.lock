@@ -38,7 +38,7 @@ shards:
 
   samsung_tv:
     git: https://github.com/stakach/samsung_frame_tv_client.git
-    version: 1.0.0+git.commit.30304de38c6e0a20b039cd7db500993cf5e54817
+    version: 1.0.0+git.commit.129169a418cde3847882dcb0e2b80afbd79e1c2a
 
   spake2_plus:
     git: https://github.com/crystal-matter/spake2_plus.git
