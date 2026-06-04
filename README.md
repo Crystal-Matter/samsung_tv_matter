@@ -53,6 +53,12 @@ The TV is only contacted once the bridge has been commissioned.
 
 ### Docker
 
+Before launching, make sure the data folder permissions are correct:
+
+* `sudo chown -R 10001:10001 ./data/`
+
+Then can either pass in the IP like this or edit the docker-compose.yml file
+
 ```bash
 TV_IP=192.168.1.40 docker compose up -d
 ```

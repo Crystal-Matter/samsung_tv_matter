@@ -1,7 +1,7 @@
 services:
   samsung-tv-matter:
     build: .
-    # image: stakach/samsung-tv-matter:latest
+    # image: stakach/samsung-tv:latest
     container_name: samsung-tv-matter
     network_mode: host # required for mDNS + Matter UDP
     restart: unless-stopped
