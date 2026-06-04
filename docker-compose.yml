@@ -1,0 +1,21 @@
+services:
+  samsung-tv-matter:
+    build: .
+    # image: stakach/samsung-tv-matter:latest
+    container_name: samsung-tv-matter
+    network_mode: host # required for mDNS + Matter UDP
+    restart: unless-stopped
+    environment:
+      TV_IP: ${TV_IP}
+      TV_TOKEN_FILE: /data/tv.token
+      TV_NAME: MatterBridge
+      MATTER_STORAGE_FILE: /data/samsung_tv_matter_storage.json
+      POLL_INTERVAL: "5"
+      LOG_LEVEL: info
+    volumes:
+      - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10mb"
+        max-file: "1"
