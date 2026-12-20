@@ -1,92 +1,83 @@
-class SamsungTvMatter::Controller
-  Log = ::Log.for("samsung_tv_matter.controller")
+module SamsungTvMatter
+  # A Samsung TV on the local network
+  class Controller
+    # How long the TV has to answer a request
+    TIMEOUT = 8.seconds
 
-  # The minimal control surface the Matter device drives. Specs implement this
-  # with a fake so cluster-to-action wiring can be tested without a TV.
-  module Control
-    abstract def connect : Nil
-    abstract def close : Nil
-    abstract def power_on? : Bool
-    abstract def power(target_on : Bool) : Nil
-    abstract def mute : Nil
-    abstract def play : Nil
-    abstract def pause : Nil
-    abstract def volume_up : Nil
-    abstract def volume_down : Nil
-    abstract def art_mode : Nil
-  end
+    # What the TV says of itself. A TV in standby still answers, one that's
+    # fully off doesn't and counts as off.
+    struct Status
+      getter? reachable : Bool
+      getter? power_on : Bool
 
-  include Control
-
-  @client : SamsungTV::Client
-
-  def initialize(host : String, *, token_file : String? = nil,
-                 name : String = "MatterBridge", mac : String? = nil,
-                 timeout : Time::Span = 8.seconds)
-    if token_file
-      directory = File.dirname(token_file)
-      FileUtils.mkdir_p(directory) unless directory.empty?
+      def initialize(@reachable : Bool, @power_on : Bool)
+      end
     end
 
-    @client = SamsungTV::Client.new(
-      host,
-      token_file: token_file,
-      name: name,
-      mac: mac,
-      timeout: timeout,
-    )
-  end
+    # What a TV's worker asks of it. Specs stand in for the TV with one.
+    module Control
+      # Opens the remote control connection. The first time, the TV shows an
+      # Allow prompt and this raises until it's accepted.
+      abstract def pair : Nil
+      # Whether the TV has accepted the bridge as a remote control
+      abstract def paired? : Bool
+      abstract def close : Nil
+      abstract def status : Status
+      # Blocks for seconds: turning a Frame TV off holds its power key
+      abstract def power(on : Bool) : Nil
+      # Blocks for tens of seconds when the TV has to wake first
+      abstract def art_mode : Nil
+      # Presses a remote control key, like KEY_VOLUP
+      abstract def key(code : String) : Nil
+    end
 
-  # Opens the remote-control websocket. The very first connection makes the TV
-  # show an "Allow / Deny" prompt that must be accepted on screen.
-  def connect : Nil
-    @client.connect
-  rescue ex : SamsungTV::UnauthorizedError
-    Log.warn { "TV refused the remote — accept the Allow/Deny prompt on the TV screen, then it will retry" }
-    raise ex
-  end
+    include Control
 
-  def close : Nil
-    @client.close
-  end
+    def self.token_file(directory : String, config : TvConfig) : String
+      File.join(directory, "#{config.id}.token")
+    end
 
-  def power_on? : Bool
-    @client.power_state.on?
-  end
+    @client : SamsungTV::Client
 
-  # NOTE: turning the TV off holds the power key (a stream of Press frames) and
-  # blocks for ~4s, which is why the Matter handlers run controller actions in
-  # their own fibers.
-  def power(target_on : Bool) : Nil
-    target_on ? @client.power_on : @client.power_off
-  end
+    def initialize(config : TvConfig, token_dir : String)
+      Dir.mkdir_p(token_dir, mode: 0o700)
+      @client = SamsungTV::Client.new(
+        config.host,
+        token_file: Controller.token_file(token_dir, config),
+        name: config.client_name,
+        mac: config.mac,
+        timeout: TIMEOUT,
+      )
+    end
 
-  # The TV only exposes a mute *toggle* (KEY_MUTE) with no state read-back.
-  def mute : Nil
-    @client.mute
-  end
+    def pair : Nil
+      @client.connect
+    end
 
-  def play : Nil
-    @client.play
-  end
+    def paired? : Bool
+      !@client.token.nil?
+    end
 
-  def pause : Nil
-    @client.pause
-  end
+    def close : Nil
+      @client.close
+    end
 
-  def volume_up : Nil
-    @client.volume_up
-  end
+    def status : Status
+      Status.new(true, @client.device_info(force: true).on?)
+    rescue SamsungTV::ConnectionError
+      Status.new(false, false)
+    end
 
-  def volume_down : Nil
-    @client.volume_down
-  end
+    def power(on : Bool) : Nil
+      on ? @client.power_on : @client.power_off
+    end
 
-  # Switch into art mode. From On this is a single key press; from standby the
-  # TV is woken first and the toggle sent once it is ready, so this can take
-  # tens of seconds. Assumes the TV is not already showing art (art mode is not
-  # locally readable).
-  def art_mode : Nil
-    @client.art_mode
+    def art_mode : Nil
+      @client.art_mode
+    end
+
+    def key(code : String) : Nil
+      @client.send_key(code)
+    end
   end
 end

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Samsung TVs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tv"
+  ],
+  "properties": {
+    "tv": {
+      "title": "TVs",
+      "description": "Each TV becomes two Matter devices: a video player, and a group of switches for home apps that don't show video players. Once the bridge is added to a home, turn each TV on and choose Allow on its screen",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "host"
+        ],
+        "properties": {
+          "id": {
+            "title": "ID",
+            "description": "Identifies the TV to home apps and is never shown. Lower case letters, digits, '_' or '-'. Keep it the same when you rename the TV or its address changes, a new ID is a new TV that has to be allowed again",
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "name": {
+            "title": "Name",
+            "description": "Shown in home apps. The switches are named after it, with Controls added. At most 23 bytes",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 23
+          },
+          "host": {
+            "title": "Address",
+            "description": "The TV's IP address or host name on the local network",
+            "type": "string",
+            "pattern": "^[^\\s/]+$"
+          },
+          "mac": {
+            "title": "MAC address",
+            "description": "Wakes a TV that's fully off. Learned from the TV while it's on when left out",
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$"
+          },
+          "client_name": {
+            "title": "Name shown on the TV",
+            "description": "What the TV calls the bridge on its Allow prompt and in its list of devices",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "default": "Matter Bridge"
+          },
+          "poll_interval": {
+            "title": "Seconds between power state reads",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "default": 5
+          }
+        }
+      }
+    }
+  }
+}

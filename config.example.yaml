@@ -1,0 +1,4 @@
+tv:
+  - id: "living-room"
+    name: "Frame TV"
+    host: "192.0.2.20"

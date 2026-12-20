@@ -1,87 +1,130 @@
-# samsung_tv_matter
+# samsung-tv-matter
 
-A **Matter bridge** for Samsung Frame TVs. It wraps the local-only
-[`samsung_tv`](https://github.com/stakach/samsung_frame_tv_client) client library
-and exposes the TV to any Matter controller (HomeKit, chip-tool, ...). Everything
-is local network — no SmartThings / cloud.
+A Matter bridge for Samsung Frame TVs, built to run under
+[matter-manager](https://github.com/Crystal-Matter/matter-manager). It talks to each TV over the
+local network with [`samsung_tv`](https://github.com/stakach/samsung_frame_tv_client), without
+SmartThings or any cloud service.
 
-## Endpoints
+## What a home app sees
 
-| # | Control | Behaviour |
-|---|---------|-----------|
-| 1 | **Power** | Real on/off switch. State is polled from the TV (`PowerState`), so it stays accurate even when the physical remote is used. Off = standby (screen off); turning off holds the power key for ~4 s. |
-| 2 | **Mute** | On/off switch, **optimistic**: the TV only exposes a mute *toggle* with no state read-back, so each flip sends one toggle and the switch position is the assumed state (it can drift if the physical remote mutes the TV). |
-| 3 | **Play** | Momentary button — fires once, then resets itself to off. |
-| 4 | **Pause** | Momentary button. |
-| 5 | **Volume Up** | Momentary button (one volume step per press). |
-| 6 | **Volume Down** | Momentary button. |
-| 7 | **Art Mode** | Momentary button — switches the Frame into art mode. From On it's a single key press; from standby the TV is woken first, so the action (and the button staying "on") can take tens of seconds. Assumes the TV isn't already showing art (art mode isn't locally readable; pressing while art is showing toggles back out). |
+Each TV is two devices on the bridge.
 
-Volume/mute work over HDMI eARC too (the TV forwards the CEC command to the amp).
-Art mode is treated as "on" — it is not detectable over the local API on 2024
-Frame models.
+**A video player**, named after the TV. This is how Matter describes a TV: power, play, pause and
+stop, and a keypad for the rest of the remote (arrows, select, back, home, menu, numbers,
+channels, volume, mute, source, rewind and fast forward). Apple Home doesn't show Matter video
+players yet. It's there for the home apps that do, and for Apple Home once it does.
 
-## Running
+**A group of switches**, named after the TV with "Controls" added, for home apps that only show
+switches. A home app shows them together as one device.
 
-```bash
-shards install
-TV_IP=192.168.1.40 crystal run src/main.cr
-# or: shards build && TV_IP=192.168.1.40 ./bin/samsung_tv_matter
+| Switch | What it does |
+|--------|--------------|
+| Power | On and off. Follows the TV, so it's right when the remote is used. Off is standby, and takes about 4 seconds because the bridge holds the power key. |
+| Mute | Each flip presses mute. The TV doesn't say whether it's muted, so the switch can be out of step after the remote is used. |
+| Play | Presses play, then turns itself back off. |
+| Pause | Presses pause, then turns itself back off. |
+| Volume Up | One step up, then turns itself back off. |
+| Volume Down | One step down, then turns itself back off. |
+| Art Mode | Switches a Frame TV to art mode. From standby the TV is woken first, which can take tens of seconds, and the switch stays on until it's done. The TV doesn't say whether it's showing art, so pressing this while it is switches art mode off. |
+
+Every switch carries its name as a Matter label and as a tag, and a number that tells it apart
+from the others. Which of these a home app shows is up to the app.
+
+Volume and mute also work when the TV plays through an amplifier over HDMI eARC.
+
+The TV doesn't report what it's playing. The video player shows the last of play, pause or stop
+that was asked for through the bridge.
+
+## Install with matter-manager
+
+1. In matter-manager, add a bridge from `Crystal-Matter/samsung_tv_matter`.
+2. Fill in its settings: an ID, a name and the address of each TV. Give each TV a fixed address
+   on your router.
+3. Start the bridge and add it to your home.
+4. Turn each TV on. It asks whether to allow "Matter Bridge". Choose **Allow**.
+
+The bridge leaves a TV alone until it has been added to a home, so the prompt appears when
+somebody is there to answer it. A TV in standby can't show the prompt, so the bridge waits for
+it to be turned on. Until a TV has allowed the bridge, only its power state works.
+
+## Configuration
+
+`config.yaml`, see [`config.example.yaml`](config.example.yaml) and
+[`config.schema.json`](config.schema.json):
+
+```yaml
+tv:
+  - id: "living-room"
+    name: "Frame TV"
+    host: "192.0.2.20"
 ```
 
-Configuration (env vars, or the matching `--flags`):
+| Key | Required | |
+|-----|----------|---|
+| `id` | yes | Identifies the TV to home apps and names its pairing token. Never shown. Keep it when the TV is renamed or moved: a new ID is a new TV, which has to be allowed again. |
+| `name` | yes | Shown in home apps, at most 23 bytes. |
+| `host` | yes | The TV's IP address or host name. |
+| `mac` | no | Wakes a TV that's fully off. Learned from the TV while it's on when left out, so it's only needed if the TV is off when the bridge starts. |
+| `client_name` | no | What the TV calls the bridge. Default `Matter Bridge`. |
+| `poll_interval` | no | Seconds between power state reads, 1 to 300. Default 5. |
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `TV_IP` | *(required)* | TV IP address / hostname |
-| `TV_TOKEN_FILE` | `data/tv.token` | Where the TV pairing token is persisted |
-| `TV_NAME` | `MatterBridge` | Client name shown on the TV's Allow prompt |
-| `TV_MAC` | *(learned from TV)* | MAC for Wake-on-LAN fallback |
-| `MATTER_STORAGE_FILE` | `data/samsung_tv_matter_storage.json` | Matter fabric persistence |
-| `POLL_INTERVAL` | `5` | TV power-state poll interval (seconds) |
-| `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
+The environment sets where things are kept:
 
-### Pairing — two steps
+| Variable | Default | |
+|----------|---------|---|
+| `SAMSUNG_TV_CONFIG_FILE` | `config.yaml` | The configuration |
+| `MATTER_STORAGE_FILE` | `data/samsung-tv-matter.yml` | The bridge's Matter state |
+| `SAMSUNG_TV_TOKEN_DIR` | beside the Matter state | Each TV's pairing token, `<id>.token` |
+| `MATTER_PORT` | `5540` | The Matter UDP port |
+| `LOG_LEVEL` | `info` | |
 
-1. **Matter:** on start (uncommissioned) the bridge prints a QR code and manual
-   pairing code. Scan it with your controller, or:
-   `chip-tool pairing code 1 <manual-code>`
-2. **TV:** after commissioning, the first TV connection makes the TV show an
-   **Allow / Deny** prompt — accept it. The token is saved to `TV_TOKEN_FILE`
-   and reused silently afterwards (the bridge retries until accepted).
+With Docker, the Matter state and the pairing tokens are in `./matter-data`. A token lets
+anything on the network control the TV, so keep that directory private. matter-manager's backups
+include it.
 
-The TV is only contacted once the bridge has been commissioned.
+## Running without matter-manager
 
-### Docker
-
-Before launching, make sure the data folder permissions are correct:
-
-* `sudo chown -R 10001:10001 ./data/`
-
-Then can either pass in the IP like this or edit the docker-compose.yml file
-
-```bash
-TV_IP=192.168.1.40 docker compose up -d
+```shell
+cp config.example.yaml config.yaml   # then edit it
+docker compose up -d
+docker compose logs | grep "pairing code"
 ```
 
-Uses `network_mode: host` (required for mDNS/Matter UDP) and persists the Matter
-fabrics + TV token in `./data`.
+`network_mode: host` is required for Matter. The container runs as `MATTER_UID:MATTER_GID`,
+1000:1000 unless set, which has to be able to write `./matter-data`.
 
-`docker buildx build --platform linux/arm64 --tag stakach/samsung-tv:latest --push .`
+Or from source, with Crystal 1.22 or later:
+
+```shell
+shards build samsung-tv-matter
+bin/samsung-tv-matter
+```
+
+## Upgrading from 0.1
+
+0.1 was a single Matter device configured with `TV_IP` and other environment variables. 0.2 is
+a bridge with a different layout, so:
+
+1. Remove the old device from your home app.
+2. Move the settings into `config.yaml`: `TV_IP` is `host`, `TV_MAC` is `mac` and `TV_NAME` is
+   `client_name`.
+3. To keep the TV from asking to allow the bridge again, copy the old `data/tv.token` to
+   `matter-data/<id>.token` and keep the same `client_name`.
+4. Start the bridge and add it to your home with its new pairing code. The old Matter storage
+   file isn't used.
 
 ## Development
 
-- `crystal spec` — cluster→action wiring is tested against a fake TV control
-  (no hardware needed).
-- `crystal tool format` / `./bin/ameba` — format and lint.
+```shell
+shards install
+crystal spec
+crystal tool format
+shards build ameba && bin/ameba
+```
 
-## Contributing
-
-1. Fork it (<https://github.com/stakach/samsung_tv_matter/fork>)
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create a new Pull Request
+The specs run against a stand-in for the TV, no hardware is needed.
+`scripts/publish-image.sh` builds and pushes `stakach/samsung-tv-matter:latest` for amd64 and
+arm64.
 
 ## Contributors
 

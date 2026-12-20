@@ -1,25 +1,26 @@
-name: samsung_tv_matter
-version: 0.1.0
-
-dependencies:
-  matter:
-    github: Crystal-Matter/matter
-
-  samsung_tv:
-    github: stakach/samsung_frame_tv_client
-
-  goban:
-    github: soya-daizu/goban
-
-development_dependencies:
-  ameba:
-    github: veelenga/ameba
+name: samsung-tv-matter
+version: 0.2.0
+crystal: ">= 1.22.0"
+license: MIT
 
 authors:
   - Stephen von Takach <steve@place.technology>
 
-targets:
-  samsung_tv_matter:
-    main: src/main.cr
+dependencies:
+  matter:
+    github: Crystal-Matter/matter
+    branch: develop
 
-license: MIT
+  samsung_tv:
+    github: stakach/samsung_frame_tv_client
+
+development_dependencies:
+  ameba:
+    github: crystal-ameba/ameba
+    version: "~> 1.7.0"
+
+targets:
+  samsung-tv-matter:
+    main: src/samsung-tv-matter.cr
+  ameba:
+    main: lib/ameba/src/cli.cr

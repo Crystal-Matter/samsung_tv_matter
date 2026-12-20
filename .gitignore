@@ -1,10 +1,12 @@
-/docs/
-/lib/
 /bin/
+/lib/
+/data/
+/docs/
 /.shards/
 *.dwarf
-
-# Runtime state (Matter fabrics + TV pairing token)
-/data/*.json
-/data/*.token
-tv.token
+/config.yaml
+/config.yml
+/.env
+/.env.*
+/matter-data/*
+!/matter-data/.keep
