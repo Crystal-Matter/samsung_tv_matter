@@ -168,11 +168,26 @@ describe SamsungTvMatter::Bridge do
     bridge = bridge_for(config_for(LIVING))
 
     tags = switches(bridge).map(&.get_cluster!(Descriptor).tag_list)
-    tags.map(&.find!(&.mfg_code.nil?).tag).should eq([1, 2, 3, 4, 5, 6, 7])
-    tags.each { |list| list.find!(&.mfg_code.nil?).namespace_id.should eq(7) }
+    tags.map(&.find! { |tag| tag.mfg_code.nil? && tag.namespace_id == 7 }.tag).should eq([1, 2, 3, 4, 5, 6, 7])
     tags.map(&.find!(&.mfg_code).label).should eq(Bridge::CONTROLS.values.to_a)
     switches(bridge).map { |endpoint| label(endpoint) }
       .should eq(["Power", "Mute", "Play", "Pause", "Volume Up", "Volume Down", "Art Mode"])
+  end
+
+  it "says where every control sits on a remote, with Common Position tags" do
+    bridge = bridge_for(config_for(LIVING))
+
+    positions = switches(bridge).to_h do |endpoint|
+      tags = endpoint.get_cluster!(Descriptor).tag_list.select { |tag| tag.mfg_code.nil? && tag.namespace_id == 8 }
+      tags.each(&.label.should(be_nil))
+      {label(endpoint), tags.map(&.tag).sort!}
+    end
+    # left 0, right 1, top 2, bottom 3, middle 4
+    positions.should eq({
+      "Power" => [0, 2], "Art Mode" => [1, 2],
+      "Volume Down" => [0], "Mute" => [4], "Volume Up" => [1],
+      "Play" => [0, 3], "Pause" => [1, 3],
+    })
   end
 
   it "keeps its pairing code across restarts" do

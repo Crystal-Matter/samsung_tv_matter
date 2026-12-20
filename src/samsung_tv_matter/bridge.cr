@@ -10,7 +10,7 @@ module SamsungTvMatter
 
     # Bump when a release changes a template's device types, clusters, features
     # or fixed attributes, so controllers read the bridge again
-    STRUCTURE_REVISION = 1
+    STRUCTURE_REVISION = 2
 
     # The template of each of a TV's grouped controls with the name it's
     # labelled with, in the order they're added
@@ -23,6 +23,24 @@ module SamsungTvMatter
       volume_down: "Volume Down",
       art_mode:    "Art Mode",
     }
+
+    # Where each control sits on a remote, as tags of Matter's Common Position
+    # namespace: left 0, right 1, top 2, bottom 3 and middle 4. An app that
+    # reads them, like matter-manager, lays the controls out this way:
+    #
+    #     Power                    Art Mode
+    #     Volume Down    Mute     Volume Up
+    #     Play                        Pause
+    POSITIONS = {
+      power:       [2, 0],
+      mute:        [4],
+      play:        [3, 0],
+      pause:       [3, 1],
+      volume_up:   [1],
+      volume_down: [0],
+      art_mode:    [2, 1],
+    }
+    POSITION_NAMESPACE = 8_u8
 
     # Matter::Device has a Log of its own, which this class would otherwise use
     private Log = SamsungTvMatter::Log
@@ -69,14 +87,20 @@ module SamsungTvMatter
     end
 
     # One switch for each control. All are the same kind of device, so each
-    # has a number, and its name both ways a home app might read it: a tag and
-    # a fixed label.
+    # has a number, where it sits on a remote, and its name both ways a home
+    # app might read it: a tag and a fixed label.
     {% begin %}
       {% number = 1 %}
       {% for template, label in CONTROLS %}
         endpoint_template {{ template.symbolize }},
           device_type: [Matter::DeviceType::ON_OFF_LIGHT_SWITCH],
-          tag_list: [Tag.new(nil, NUMBER_NAMESPACE, {{ number }}_u8), Tag.new(VENDOR_ID, LABEL_NAMESPACE, {{ number }}_u8, {{ label }})] do
+          tag_list: [
+            Tag.new(nil, NUMBER_NAMESPACE, {{ number }}_u8),
+            {% for position in POSITIONS[template] %}
+              Tag.new(nil, POSITION_NAMESPACE, {{ position }}_u8),
+            {% end %}
+            Tag.new(VENDOR_ID, LABEL_NAMESPACE, {{ number }}_u8, {{ label }}),
+          ] do
           cluster OnOff
           cluster Identify, identify_type: :visible_light
           cluster FixedLabel, [Label.new("name", {{ label }})]

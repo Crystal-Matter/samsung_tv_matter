@@ -30,6 +30,15 @@ switches. A home app shows them together as one device.
 Every switch carries its name as a Matter label and as a tag, and a number that tells it apart
 from the others. Which of these a home app shows is up to the app.
 
+Each switch also says where it sits on a remote, with tags from Matter's Common Position
+namespace. matter-manager lays the controls out from them:
+
+| | | |
+|---|---|---|
+| Power | | Art Mode |
+| Volume Down | Mute | Volume Up |
+| Play | | Pause |
+
 Volume and mute also work when the TV plays through an amplifier over HDMI eARC.
 
 The TV doesn't report what it's playing. The video player shows the last of play, pause or stop
